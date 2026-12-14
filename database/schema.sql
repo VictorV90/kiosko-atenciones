@@ -25,8 +25,6 @@ CREATE TABLE IF NOT EXISTS atencion (
   coordinador VARCHAR(120) NULL,
   fecha DATE NOT NULL,
   hora_llegada TIME NOT NULL,
-  texto_persona VARCHAR(500) NULL,
-  modo_motivo ENUM('TEXTO', 'VOZ', 'EN_PERSONA') NOT NULL,
   estado ENUM('ESPERANDO', 'EN_ATENCION', 'CERRADA') NOT NULL DEFAULT 'ESPERANDO',
   hora_inicio TIME NULL,
   hora_cierre TIME NULL,
@@ -69,7 +67,7 @@ CREATE TABLE IF NOT EXISTS registro_bitacora (
 
 -- Datos base del catálogo de temas
 INSERT IGNORE INTO tema (codigo, nombre, activo) VALUES
-  ('NOTAS', 'Notas', TRUE),
-  ('ASISTENCIA', 'Asistencia', TRUE),
-  ('DOCUMENTOS', 'Documentos', TRUE),
-  ('OTRO', 'Otro', TRUE);
+  ('ACADEMICO', 'Académico', TRUE),
+  ('FINANCIAMIENTO', 'Financiamiento', TRUE),
+  ('PRACTICAS', 'Prácticas', TRUE),
+  ('OTROS', 'Otros', TRUE);
