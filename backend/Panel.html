@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --verde:#14591D; --claro:#F1F1EF; --gris:#969990; --negro:#111114; --medio:#E4E5E1; --alerta:#C2410C; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Atkinson Hyperlegible', sans-serif; background:var(--claro); color:var(--negro); }
+  header { background:var(--verde); color:var(--claro); padding:14px 24px; display:flex; align-items:center; gap:24px; }
+  header h1 { font-family:'Archivo', sans-serif; font-size:20px; margin:0; flex:1; }
+  header .quien { font-size:14px; opacity:.9; }
+  nav { display:flex; gap:4px; padding:0 24px; background:var(--medio); }
+  nav button { border:0; background:none; padding:12px 16px; font:inherit; cursor:pointer; color:var(--negro); border-bottom:3px solid transparent; }
+  nav button.activo { border-bottom-color:var(--verde); font-weight:700; }
+  main { padding:20px 24px; display:grid; grid-template-columns: 1fr 420px; gap:20px; }
+  main.una { grid-template-columns: 1fr; }
+  .caja { background:#fff; border:1px solid var(--medio); border-radius:10px; padding:16px; }
+  h2 { font-family:'Archivo', sans-serif; font-size:17px; margin:0 0 12px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th { text-align:left; color:var(--gris); font-weight:400; font-size:13px; padding:6px 8px; border-bottom:1px solid var(--medio); }
+  td { padding:10px 8px; border-bottom:1px solid var(--medio); }
+  tr.fila { cursor:pointer; } tr.fila:hover { background:var(--claro); } tr.sel { background:var(--medio); }
+  .estado { font-size:12px; padding:3px 8px; border-radius:20px; background:var(--medio); }
+  .estado.ESPERANDO { background:var(--verde); color:var(--claro); }
+  .badge { background:var(--alerta); color:#fff; font-size:12px; padding:3px 8px; border-radius:20px; font-weight:700; }
+  .aviso { border-left:4px solid var(--alerta); background:#FBEDE6; padding:10px 12px; border-radius:6px; margin:10px 0; }
+  .btn { background:var(--verde); color:var(--claro); border:0; border-radius:8px; padding:10px 16px; font:inherit; font-weight:700; cursor:pointer; }
+  .btn.sec { background:var(--medio); color:var(--negro); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  label { display:block; font-size:13px; color:var(--gris); margin:12px 0 4px; }
+  textarea, input[type=date] { width:100%; font:inherit; padding:8px; border:1px solid var(--gris); border-radius:6px; }
+  textarea { min-height:90px; }
+  .opc { display:flex; gap:8px; } .opc button.on { background:var(--verde); color:var(--claro); }
+  .hist { font-size:14px; border-top:1px solid var(--medio); padding:8px 0; }
+  .hist b { font-weight:700; }
+  .muted { color:var(--gris); font-size:14px; }
+  .vencido { color:var(--alerta); font-weight:700; }
+  .msg { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--negro); color:var(--claro); padding:10px 18px; border-radius:8px; display:none; }
+  .num { font-family:'Archivo', sans-serif; font-size:30px; color:var(--verde); }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  #denegado { display:none; padding:80px 24px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="3" width="24" height="24" rx="6" fill="none" stroke="#F1F1EF" stroke-width="2.5"/><path d="M9 15.5l4 4 8-9" fill="none" stroke="#F1F1EF" stroke-width="2.5" stroke-linecap="round"/></svg>
+  <h1>Panel de atenciones</h1>
+  <span class="quien" id="quien">Cargando…</span>
+</header>
+<nav id="nav"></nav>
+
+<div id="denegado"><h2>Acceso no autorizado</h2><p class="muted">Tu cuenta no tiene permiso para usar este panel.</p></div>
+
+<main id="vistaLista" style="display:none">
+  <section class="caja">
+    <h2>Lista de espera de hoy</h2>
+    <table><thead><tr><th>Folio</th><th>RUT</th><th>Tema</th><th>Llegada</th><th>Estado</th><th></th></tr></thead>
+      <tbody id="lista"></tbody></table>
+    <p class="muted" id="actualizado"></p>
+  </section>
+  <section class="caja" id="ficha"><p class="muted">Elige una persona de la lista para ver su ficha.</p></section>
+</main>
+
+<main id="vistaSeg" class="una" style="display:none">
+  <section class="caja"><h2>Mis seguimientos</h2>
+    <table><thead><tr><th>Fecha</th><th>Folio</th><th>RUT</th><th>Tema</th><th>Comentario</th><th></th></tr></thead>
+      <tbody id="seg"></tbody></table></section>
+</main>
+
+<main id="vistaRes" class="una" style="display:none">
+  <section class="caja"><h2>Resumen de los últimos 7 días</h2><div id="res"></div></section>
+</main>
+
+<div class="msg" id="msg"></div>
+
+<script>
+  const INTERVALO_MS = 20000;            // consulta cada 20 s (rango del diseño: 15 a 30 s)
+  let usuario = null, seleccionado = null, conocidos = null, satisfecho = null, temporizador = null;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function aviso(t) { const m = $('msg'); m.textContent = t; m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 3500); }
+  function llamar(fn, ...args) {
+    return new Promise((ok, mal) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
+      if (String(e.message).indexOf('Acceso no autorizado') >= 0) denegar(); else aviso('Error: ' + e.message);
+      mal(e);
+    })[fn](...args));
+  }
+  function denegar() {
+    clearInterval(temporizador);
+    ['vistaLista','vistaSeg','vistaRes'].forEach(v => $(v).style.display = 'none');
+    $('nav').innerHTML = ''; $('quien').textContent = ''; $('denegado').style.display = 'block';
+  }
+  function sonido() {
+    try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.25); } catch (e) {}
+  }
+
+  function armarMenu() {
+    const pest = [];
+    if (usuario.rol !== 'JEFATURA') pest.push(['vistaLista', 'Lista de espera'], ['vistaSeg', 'Mis seguimientos']);
+    if (usuario.rol !== 'COORDINADOR') pest.push(['vistaRes', 'Resumen semanal']);
+    $('nav').innerHTML = pest.map(p => `<button data-v="${p[0]}">${p[1]}</button>`).join('');
+    $('nav').querySelectorAll('button').forEach(b => b.onclick = () => mostrar(b.dataset.v));
+    mostrar(pest[0][0]);
+  }
+  function mostrar(v) {
+    ['vistaLista','vistaSeg','vistaRes'].forEach(x => $(x).style.display = x === v ? 'grid' : 'none');
+    $('nav').querySelectorAll('button').forEach(b => b.classList.toggle('activo', b.dataset.v === v));
+    if (v === 'vistaLista') cargarLista();
+    if (v === 'vistaSeg') cargarSeguimientos();
+    if (v === 'vistaRes') cargarResumen();
+  }
+
+  async function cargarLista() {
+    const lista = await llamar('listarAtencionesHoy');
+    const nuevos = lista.filter(a => a.estado === 'ESPERANDO').map(a => a.folio);
+    if (conocidos && nuevos.some(f => !conocidos.includes(f))) sonido();
+    conocidos = nuevos;
+    $('lista').innerHTML = lista.length ? lista.map(a => `
+      <tr class="fila ${a.folio === seleccionado ? 'sel' : ''}" data-f="${esc(a.folio)}">
+        <td>${esc(a.folio)}</td><td>${esc(a.rut)}</td><td>${esc(a.tema)}</td><td>${esc(a.horaLlegada)}</td>
+        <td><span class="estado ${a.estado}">${a.estado === 'ESPERANDO' ? 'Esperando' : 'En atención'}</span></td>
+        <td>${a.alerta ? `<span class="badge">${a.alerta}.ª visita</span>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">No hay personas esperando.</td></tr>';
+    $('lista').querySelectorAll('tr.fila').forEach(tr => tr.onclick = () => abrirFicha(tr.dataset.f));
+    $('actualizado').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-CL', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+
+  async function abrirFicha(folio) {
+    seleccionado = folio; satisfecho = null;
+    document.querySelectorAll('tr.fila').forEach(tr => tr.classList.toggle('sel', tr.dataset.f === folio));
+    const f = await llamar('obtenerFicha', folio);
+    if (!f.ok) { aviso(f.mensaje); return; }
+    const hist = f.historial.length ? f.historial.map(h => `
+      <div class="hist"><b>${esc(h.fecha)}</b> · ${esc(h.tema)} · ${esc(h.folio)}<br>
+      <span class="muted">${esc(h.comentario) || 'Sin comentario'}${h.seguimiento ? ' · Seguimiento ' + esc(h.seguimiento) + (h.cumplido ? ' (cumplido)' : '') : ''}</span></div>`).join('')
+      : '<p class="muted">Primera visita registrada.</p>';
+    const acciones = f.estado === 'ESPERANDO'
+      ? `<button class="btn" onclick="iniciar('${esc(f.folio)}')">Iniciar atención</button>`
+      : f.estado === 'EN_ATENCION' ? `
+        <label>Comentario de cierre (obligatorio)</label><textarea id="coment"></textarea>
+        <label>Seguimiento (opcional)</label><input type="date" id="fseg" min="${new Date().toISOString().slice(0,10)}">
+        <label>¿Quedó conforme con la atención?</label>
+        <div class="opc"><button class="btn sec" id="sSi" onclick="satis(true)">Sí</button><button class="btn sec" id="sNo" onclick="satis(false)">No</button></div>
+        <p><button class="btn" onclick="cerrar('${esc(f.folio)}')">Cerrar atención</button></p>` : '';
+    $('ficha').innerHTML = `
+      <h2>${esc(f.rut)} <span class="muted">· ${esc(f.folio)}</span></h2>
+      <p>Tema: <b>${esc(f.tema)}</b> · Llegó a las ${esc(f.horaLlegada)}</p>
+      ${f.alerta ? `<div class="aviso"><b>Alerta:</b> ${f.alerta}.ª visita por el mismo tema en 30 días.</div>` : ''}
+      ${acciones}
+      <h2 style="margin-top:18px">Historial</h2>${hist}`;
+  }
+  function satis(v) { satisfecho = v; $('sSi').classList.toggle('on', v === true); $('sNo').classList.toggle('on', v === false); }
+  async function iniciar(folio) {
+    const r = await llamar('iniciarAtencionPanel', folio);
+    if (!r.ok) aviso(r.mensaje); await cargarLista(); abrirFicha(folio);
+  }
+  async function cerrar(folio) {
+    const r = await llamar('cerrarAtencionPanel', { folio, comentario: $('coment').value, fechaSeguimiento: $('fseg').value, satisfecho });
+    if (!r.ok) { aviso(r.mensaje); return; }
+    aviso('Atención cerrada'); seleccionado = null;
+    $('ficha').innerHTML = '<p class="muted">Elige una persona de la lista para ver su ficha.</p>';
+    cargarLista();
+  }
+
+  async function cargarSeguimientos() {
+    const l = await llamar('listarMisSeguimientos');
+    $('seg').innerHTML = l.length ? l.map(s => `<tr>
+      <td class="${s.vencido ? 'vencido' : ''}">${esc(s.fecha)}${s.vencido ? ' · vencido' : ''}</td>
+      <td>${esc(s.folio)}</td><td>${esc(s.rut)}</td><td>${esc(s.tema)}</td><td class="muted">${esc(s.comentario)}</td>
+      <td><button class="btn sec" onclick="cumplido('${esc(s.folio)}')">Marcar cumplido</button></td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">No tienes seguimientos pendientes.</td></tr>';
+  }
+  async function cumplido(folio) { const r = await llamar('marcarSeguimientoCumplido', folio); aviso(r.ok ? 'Seguimiento cumplido' : r.mensaje); cargarSeguimientos(); }
+
+  async function cargarResumen() {
+    const r = await llamar('obtenerResumenSemanal');
+    const pct = r.conRespuesta ? Math.round(100 * r.satisfechos / r.conRespuesta) + ' %' : '—';
+    $('res').innerHTML = `
+      <div class="kpis">
+        <div><div class="num">${r.total}</div><span class="muted">atenciones</span></div>
+        <div><div class="num">${r.alertas}</div><span class="muted">alertas</span></div>
+        <div><div class="num">${r.esperaPromedioMin == null ? '—' : r.esperaPromedioMin + ' min'}</div><span class="muted">espera promedio</span></div>
+        <div><div class="num">${pct}</div><span class="muted">conformes</span></div>
+      </div>
+      <table><thead><tr><th>Tema</th><th>Atenciones</th></tr></thead><tbody>
+        ${r.porTema.map(t => `<tr><td>${esc(t.tema)}</td><td>${t.n}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">Sin atenciones.</td></tr>'}
+      </tbody></table>
+      <h2 style="margin-top:20px">Seguimientos vencidos</h2>
+      <table><thead><tr><th>Fecha</th><th>Folio</th><th>RUT</th><th>Tema</th><th>Coordinador</th></tr></thead><tbody>
+        ${r.vencidos.map(v => `<tr><td class="vencido">${esc(v.fecha)}</td><td>${esc(v.folio)}</td><td>${esc(v.rut)}</td><td>${esc(v.tema)}</td><td>${esc(v.coordinador)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No hay seguimientos vencidos.</td></tr>'}
+      </tbody></table>`;
+  }
+
+  llamar('iniciarPanel').then(r => {
+    if (!r.ok) { denegar(); return; }
+    usuario = r.usuario;
+    $('quien').textContent = usuario.nombre + ' · ' + usuario.rol.charAt(0) + usuario.rol.slice(1).toLowerCase();
+    armarMenu();
+    if (usuario.rol !== 'JEFATURA') temporizador = setInterval(() => { if ($('vistaLista').style.display !== 'none') cargarLista(); }, INTERVALO_MS);
+  });
+</script>
+</body>
+</html>
