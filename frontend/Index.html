@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kiosko de Atenciones</title>
+  <meta name="theme-color" content="#125824" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    :root {
+      --verde: #125824;
+      --verde-oscuro: #0c3f19;
+      --fondo: #f4f6f4;
+      --blanco: #ffffff;
+      --borde: #d5dcd5;
+      --texto: #1b241d;
+      --texto-suave: #566358;
+      --rojo: #b3261e;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; user-select: none; }
+
+    body {
+      margin: 0;
+      background: var(--fondo);
+      color: var(--texto);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      background: var(--fondo);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
+    }
+
+    header {
+      background: var(--verde);
+      color: var(--blanco);
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .paso-info { font-size: 13px; font-weight: 600; }
+    .progreso { display: flex; gap: 6px; margin-top: 6px; }
+    .barra { width: 28px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.3); }
+    .barra.activa { background: var(--blanco); }
+    .reloj { text-align: right; line-height: 1.2; }
+    .reloj .hora { font-size: 18px; font-weight: 700; }
+    .reloj .fecha { font-size: 12px; opacity: 0.9; }
+
+    main {
+      flex: 1;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pantalla { display: none; flex-direction: column; flex: 1; }
+    .pantalla.activa { display: flex; }
+
+    h1 { font-size: 26px; text-align: center; margin: 4px 0 6px; }
+    .subtitulo { text-align: center; color: var(--texto-suave); font-size: 15px; margin: 0 0 18px; }
+
+    /* Pantalla 1: RUT */
+    .rut-display {
+      background: var(--blanco);
+      border: 2px solid var(--verde);
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 32px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 2px;
+      min-height: 70px;
+    }
+    .rut-estado {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      margin: 10px 0 14px;
+      min-height: 20px;
+    }
+    .rut-estado.ok { color: var(--verde); }
+    .rut-estado.error { color: var(--rojo); }
+
+    .teclado {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .tecla {
+      background: var(--blanco);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 18px 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--texto);
+      cursor: pointer;
+    }
+    .tecla:active { background: #e6ece6; }
+
+    /* Pantalla 2: Tema */
+    .lista-temas { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .tema-item {
+      background: var(--blanco);
+      border: 2px solid var(--borde);
+      border-radius: 12px;
+      padding: 18px 16px;
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .tema-item.seleccionado {
+      border-color: var(--verde);
+      background: #eaf3ec;
+    }
+    .radio {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--texto-suave);
+      display: inline-block;
+    }
+    .tema-item.seleccionado .radio {
+      border-color: var(--verde);
+      background: radial-gradient(circle, var(--verde) 50%, transparent 55%);
+    }
+
+    .botones-row { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-top: auto; }
+
+    .btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      margin-top: auto;
+    }
+    .btn-primario { background: var(--verde); color: var(--blanco); }
+    .btn-primario:active { background: var(--verde-oscuro); }
+    .btn-primario:disabled { background: #9db0a1; cursor: not-allowed; }
+    .btn-secundario { background: var(--blanco); color: var(--texto); border: 1px solid var(--borde); }
+
+    .nota-timeout {
+      text-align: center;
+      font-size: 13px;
+      color: var(--texto-suave);
+      margin-top: 12px;
+    }
+
+    /* Pantalla 3: Confirmación */
+    .check-circulo {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: #e1efe4;
+      color: var(--verde);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 44px;
+      margin: 24px auto 16px;
+    }
+    .folio-box {
+      background: var(--blanco);
+      border: 1px solid var(--borde);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      margin: 18px 0 22px;
+    }
+    .folio-label { font-size: 14px; color: var(--texto-suave); }
+    .folio-valor { font-size: 44px; font-weight: 800; color: var(--verde); letter-spacing: 2px; margin-top: 4px; }
+    .barra-retorno-fondo {
+      width: 100%;
+      height: 6px;
+      background: var(--borde);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .barra-retorno { height: 100%; background: var(--verde); width: 100%; transition: width 1s linear; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <div class="paso-info" id="pasoTexto">Paso 1 de 3</div>
+        <div class="progreso">
+          <div class="barra activa" id="b1"></div>
+          <div class="barra" id="b2"></div>
+          <div class="barra" id="b3"></div>
+        </div>
+      </div>
+      <div class="reloj">
+        <div class="hora" id="relojHora">--:--</div>
+        <div class="fecha" id="relojFecha">---</div>
+      </div>
+    </header>
+
+    <main>
+      <!-- PASO 1: RUT -->
+      <section class="pantalla activa" id="p1">
+        <h1>¡Hola! Registra tu llegada</h1>
+        <p class="subtitulo">Digita tu RUT con el teclado</p>
+        <div class="rut-display" id="rutDisplay">&nbsp;</div>
+        <div class="rut-estado" id="rutEstado"></div>
+
+        <div class="teclado">
+          <button class="tecla" data-key="1">1</button>
+          <button class="tecla" data-key="2">2</button>
+          <button class="tecla" data-key="3">3</button>
+          <button class="tecla" data-key="4">4</button>
+          <button class="tecla" data-key="5">5</button>
+          <button class="tecla" data-key="6">6</button>
+          <button class="tecla" data-key="7">7</button>
+          <button class="tecla" data-key="8">8</button>
+          <button class="tecla" data-key="9">9</button>
+          <button class="tecla" data-key="K">K</button>
+          <button class="tecla" data-key="0">0</button>
+          <button class="tecla" data-key="DEL">⌫</button>
+        </div>
+
+        <button class="btn btn-primario" id="btnContinuar" disabled>Continuar</button>
+      </section>
+
+      <!-- PASO 2: TEMA -->
+      <section class="pantalla" id="p2">
+        <h1>¿Sobre qué tema vienes?</h1>
+        <p class="subtitulo">Selecciona una opción</p>
+        <div class="lista-temas" id="listaTemas">
+          <div class="tema-item" data-codigo="ACADEMICO"><span class="radio"></span>Académico</div>
+          <div class="tema-item" data-codigo="FINANCIAMIENTO"><span class="radio"></span>Financiamiento</div>
+          <div class="tema-item" data-codigo="PRACTICAS"><span class="radio"></span>Prácticas</div>
+          <div class="tema-item" data-codigo="OTROS"><span class="radio"></span>Otros</div>
+        </div>
+
+        <div class="botones-row">
+          <button class="btn btn-secundario" id="btnVolver">Volver</button>
+          <button class="btn btn-primario" id="btnRegistrar" disabled>Registrar</button>
+        </div>
+        <div class="nota-timeout" id="msgTimeout">Si no terminas, se borra a los 45 segundos</div>
+      </section>
+
+      <!-- PASO 3: CONFIRMACIÓN -->
+      <section class="pantalla" id="p3">
+        <div class="check-circulo">✓</div>
+        <h1>¡Listo!</h1>
+        <p class="subtitulo">Tu llegada quedó registrada</p>
+
+        <div class="folio-box">
+          <div class="folio-label">Tu folio</div>
+          <div class="folio-valor" id="folioValor">A-0000</div>
+        </div>
+
+        <p class="subtitulo">Adelante: el coordinador te atenderá en un momento.</p>
+
+        <div style="margin-top: auto;">
+          <div class="nota-timeout" id="msgRetorno">Volviendo al inicio en 8 s</div>
+          <div class="barra-retorno-fondo">
+            <div class="barra-retorno" id="barraRetorno"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // CONFIGURACIÓN: reemplaza por tus valores reales de Google Apps Script
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwUblxPmEEXpUZfWtePlaNecR4TdOT16ewxewUJPanMLWtWHqG2Mq0XtsTrPDPBsh1hbw/exec';
+    const API_KEY = 'kiosko-v1-clave-2026';
+
+    let rutRaw = '';
+    let temaSeleccionado = '';
+    let timerInactividad = null;
+    let timerRetorno = null;
+
+    // Reloj en vivo
+    function actualizarReloj() {
+      const ahora = new Date();
+      document.getElementById('relojHora').textContent =
+        ahora.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false });
+      document.getElementById('relojFecha').textContent =
+        ahora.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+    actualizarReloj();
+    setInterval(actualizarReloj, 15000);
+
+    // Validación RUT Módulo 11
+    function formatearRut(raw) {
+      if (raw.length <= 1) return raw;
+      return raw.slice(0, -1) + '-' + raw.slice(-1);
+    }
+
+    function validarRut(raw) {
+      if (raw.length < 7 || raw.length > 9) return false;
+      const cuerpo = raw.slice(0, -1);
+      const dv = raw.slice(-1).toUpperCase();
+      if (!/^\d+$/.test(cuerpo)) return false;
+
+      let suma = 0;
+      let multiplo = 2;
+      for (let i = cuerpo.length - 1; i >= 0; i--) {
+        suma += parseInt(cuerpo[i], 10) * multiplo;
+        multiplo = multiplo === 7 ? 2 : multiplo + 1;
+      }
+      const resto = 11 - (suma % 11);
+      const dvEsperado = resto === 11 ? '0' : resto === 10 ? 'K' : String(resto);
+      return dv === dvEsperado;
+    }
+
+    function reiniciarInactividad() {
+      clearTimeout(timerInactividad);
+      if (rutRaw.length > 0 || document.getElementById('p2').classList.contains('activa')) {
+        timerInactividad = setTimeout(reiniciarTodo, 45000); // 45 s
+      }
+    }
+
+    function mostrarPaso(num) {
+      [1, 2, 3].forEach(n => {
+        document.getElementById('p' + n).classList.toggle('activa', n === num);
+        document.getElementById('b' + n).classList.toggle('activa', n <= num);
+      });
+      document.getElementById('pasoTexto').textContent = `Paso ${num} de 3`;
+    }
+
+    function actualizarRutUI() {
+     const display = document.getElementById('rutDisplay');
+     const estado = document.getElementById('rutEstado');
+     const btn = document.getElementById('btnContinuar');
+    display.textContent = rutRaw ? formatearRut(rutRaw) : '\u00A0';
+
+    estado.textContent = '';
+    estado.className = 'rut-estado';
+    btn.disabled = rutRaw.length < 7;
+
+    reiniciarInactividad();
+   }
+
+
+    // Eventos teclado
+    document.querySelectorAll('.tecla').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.key;
+        if (key === 'DEL') {
+          rutRaw = rutRaw.slice(0, -1);
+        } else if (rutRaw.length < 9) {
+          rutRaw += key;
+        }
+        actualizarRutUI();
+      });
+    });
+
+    document.getElementById('btnContinuar').addEventListener('click', () => {
+      const estado = document.getElementById('rutEstado');
+
+      if (validarRut(rutRaw)) {
+        estado.textContent = '';
+        estado.className = 'rut-estado';
+        mostrarPaso(2);
+      } else {
+        estado.textContent = '✗ RUT inválido';
+        estado.className = 'rut-estado error';
+      }
+      reiniciarInactividad();
+    });
+
+
+    document.getElementById('btnVolver').addEventListener('click', () => {
+      mostrarPaso(1);
+      reiniciarInactividad();
+    });
+
+    // Selección de tema
+    document.querySelectorAll('.tema-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.tema-item').forEach(i => i.classList.remove('seleccionado'));
+        item.classList.add('seleccionado');
+        temaSeleccionado = item.dataset.codigo;
+        document.getElementById('btnRegistrar').disabled = false;
+        reiniciarInactividad();
+      });
+    });
+
+    // Envío al backend (Apps Script /exec)
+    document.getElementById('btnRegistrar').addEventListener('click', async () => {
+      const btn = document.getElementById('btnRegistrar');
+      btn.disabled = true;
+      btn.textContent = 'Registrando...';
+      clearTimeout(timerInactividad);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            accion: 'registrarAtencion',
+            apiKey: API_KEY,
+            rut: formatearRut(rutRaw),
+            tema: temaSeleccionado
+          })
+        });
+
+        const data = await res.json();
+        if (data && (data.folio || (data.data && data.data.folio))) {
+          const folio = data.folio || data.data.folio;
+          document.getElementById('folioValor').textContent = folio;
+          mostrarPaso(3);
+          iniciarCuentaRegresivaRetorno();
+        } else {
+          alert(data.mensaje || data.error || 'No se pudo registrar la llegada. Intenta nuevamente.');
+          btn.disabled = false;
+          btn.textContent = 'Registrar';
+          reiniciarInactividad();
+        }
+      } catch (err) {
+        alert('Error de conexión con el servidor. Verifica tu red e intenta nuevamente.');
+        btn.disabled = false;
+        btn.textContent = 'Registrar';
+        reiniciarInactividad();
+      }
+    });
+
+    function iniciarCuentaRegresivaRetorno() {
+      let seg = 8;
+      const msg = document.getElementById('msgRetorno');
+      const barra = document.getElementById('barraRetorno');
+      msg.textContent = `Volviendo al inicio en ${seg} s`;
+      barra.style.width = '100%';
+
+      clearInterval(timerRetorno);
+      timerRetorno = setInterval(() => {
+        seg -= 1;
+        msg.textContent = `Volviendo al inicio en ${seg} s`;
+        barra.style.width = `${(seg / 8) * 100}%`;
+        if (seg <= 0) {
+          reiniciarTodo();
+        }
+      }, 1000);
+    }
+
+    function reiniciarTodo() {
+      clearTimeout(timerInactividad);
+      clearInterval(timerRetorno);
+      rutRaw = '';
+      temaSeleccionado = '';
+      document.querySelectorAll('.tema-item').forEach(i => i.classList.remove('seleccionado'));
+      document.getElementById('btnRegistrar').textContent = 'Registrar';
+      document.getElementById('btnRegistrar').disabled = true;
+      actualizarRutUI();
+      mostrarPaso(1);
+    }
+
+    // Registro del Service Worker (PWA)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
